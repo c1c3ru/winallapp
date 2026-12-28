@@ -45,6 +45,10 @@ namespace WinAllApp
 
             var log = Path.Combine(mocks, "instalacoes-simuladas.log");
             if (File.Exists(log)) File.Delete(log);
+            var versaoSimulada = Path.Combine(mocks, "versao-simulada.txt");
+            if (File.Exists(versaoSimulada)) File.Delete(versaoSimulada);
+            var atualizados = Path.Combine(mocks, "Atualizar");
+            if (Directory.Exists(atualizados)) Directory.Delete(atualizados, recursive: true);
             var copias = Path.Combine(pasta, "destino-copias");
             if (Directory.Exists(copias)) Directory.Delete(copias, recursive: true);
             return pasta;

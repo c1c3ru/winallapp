@@ -9,6 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using WinAllApp.Core.Services;
+using WinAllApp.Core.Services.Atualizacao;
 using WinAllApp.Core.ViewModels;
 using Xunit;
 using Xunit.Abstractions;
@@ -217,6 +218,114 @@ namespace WinAllApp.UI.Tests
                 try { processo.Kill(); } catch (InvalidOperationException) { }
                 processo.WaitForExit(5000);
                 processo.Dispose();
+            }
+        }
+
+        private sealed class BaixadorDeArquivo : IBaixador
+        {
+            public string Origem;
+            public Task<string> LerTextoAsync(string url, CancellationToken cancelamento) => throw new NotSupportedException();
+            public Task BaixarAsync(string url, string destino, long tamanhoMaximo, CancellationToken cancelamento)
+            {
+                File.Copy(Origem, destino);
+                return Task.CompletedTask;
+            }
+        }
+
+        /// <summary>O Windows deixa trocar um .exe em execução (renomeando): é disso que a atualização com um clique depende.</summary>
+        [Fact]
+        public async Task Atualizacao_TrocaOExeRealEnquantoEleRoda()
+        {
+            var original = Path.Combine(Program.PastaDoExecutavel, "WinAllApp.exe");
+            var pasta = Path.Combine(Path.GetTempPath(), "winallapp-troca-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(pasta);
+            var exe = Path.Combine(pasta, "WinAllApp.exe");
+            File.Copy(original, exe);
+            var info = new ProcessStartInfo(exe, "--simulacao") { UseShellExecute = false };
+            info.EnvironmentVariables["APPDATA"] = pasta;
+            Process processo;
+            try { processo = Process.Start(info); }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 740) { return; } // sem elevação
+
+            using (processo)
+            {
+                try
+                {
+                    Thread.Sleep(3000);
+                    Assert.False(processo.HasExited);
+                    var manifesto = new ManifestoVersao { Versao = Program.VersaoDoApp, Sha256 = Integridade.Sha256(original), Tamanho = new FileInfo(original).Length };
+
+                    await new AtualizadorApp(new BaixadorDeArquivo { Origem = original }, "0.0.1").AplicarAsync(manifesto, exe, CancellationToken.None);
+
+                    Assert.False(processo.HasExited);
+                    Assert.Equal(manifesto.Sha256, Integridade.Sha256(exe));
+                    Assert.Single(Directory.GetFiles(pasta, "*.anterior-*"));
+                    AtualizadorApp.LimparAnteriores(exe); // ainda em uso: não pode falhar
+                }
+                finally
+                {
+                    try { processo.Kill(); } catch (InvalidOperationException) { }
+                    processo.WaitForExit(5000);
+                }
+            }
+            AtualizadorApp.LimparAnteriores(exe);
+            Assert.Empty(Directory.GetFiles(pasta, "*.anterior-*"));
+        }
+
+        /// <summary>
+        /// Confere a leitura contra o winget verdadeiro, se este Windows tiver um. A saída bruta fica junto das capturas.
+        /// Sem winget ou sem internet só registra: o teste não pode depender disso.
+        /// </summary>
+        [Fact]
+        public async Task WingetReal_SaidaELidaCorretamente()
+        {
+            var registro = new StringBuilder();
+            try
+            {
+                var winget = DetectorAmbiente.Detectar().CaminhoWinget;
+                registro.AppendLine("winget: " + (winget ?? "não encontrado"));
+                if (winget == null) return;
+
+                var console = new ConsoleComRegistro(registro);
+                var cliente = new ClienteWinget(console, winget);
+                var versao = await cliente.VersaoMaisNovaAsync("LibreCAD.LibreCAD", CancellationToken.None);
+                registro.AppendLine("=> publicada: " + (versao ?? "null"));
+                if (console.UltimoCodigo != 0) return;
+                Assert.True(VersaoPrograma.Comparar(versao, "2.2.0") >= 0, versao);
+
+                registro.AppendLine("=> git instalado: " + (await cliente.VersaoInstaladaAsync("Git.Git", CancellationToken.None) ?? "null"));
+
+                var pasta = Path.Combine(Path.GetTempPath(), "winallapp-winget-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(pasta);
+                var r = await cliente.BaixarAsync("LibreCAD.LibreCAD", versao, "--installer-type nullsoft --scope machine", pasta, CancellationToken.None);
+                registro.AppendLine("=> arquivos: " + string.Join(", ", Directory.GetFiles(pasta).Select(Path.GetFileName)));
+                if (r.Codigo == 0) Assert.Single(Directory.GetFiles(pasta, "*.exe"));
+            }
+            finally
+            {
+                _saida.WriteLine(registro.ToString());
+                var capturas = Environment.GetEnvironmentVariable("WINALLAPP_CAPTURAS");
+                if (!string.IsNullOrEmpty(capturas))
+                {
+                    Directory.CreateDirectory(capturas);
+                    File.WriteAllText(Path.Combine(capturas, "winget-real.txt"), registro.ToString(), Encoding.UTF8);
+                }
+            }
+        }
+
+        private sealed class ConsoleComRegistro : IExecutorConsole
+        {
+            private readonly StringBuilder _registro;
+            private readonly ExecutorConsole _real = new ExecutorConsole();
+            public ConsoleComRegistro(StringBuilder registro) => _registro = registro;
+            public int UltimoCodigo { get; private set; }
+
+            public async Task<ResultadoConsole> ExecutarAsync(InstallCommand comando, TimeSpan timeout, CancellationToken cancelamento)
+            {
+                var r = await _real.ExecutarAsync(comando, timeout, cancelamento);
+                UltimoCodigo = r.Codigo;
+                _registro.AppendLine("> winget " + comando.Argumentos).AppendLine("código 0x" + r.Codigo.ToString("X8")).AppendLine(r.Saida);
+                return r;
             }
         }
 

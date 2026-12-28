@@ -19,6 +19,9 @@ namespace WinAllApp.Core.Services
                 if (!_programas.ContainsKey(p.Id)) _programas.Add(p.Id, p);
         }
 
+        /// <summary>O catálogo inteiro, sem repetição, na ordem do config.</summary>
+        public IReadOnlyList<Programa> Programas => _config.Programas.Where(p => p.Id != null && _programas.TryGetValue(p.Id, out var unico) && unico == p).ToList();
+
         public IReadOnlyList<Bloco> Blocos => _config.Blocos;
 
         public IReadOnlyList<Laboratorio> ObterLaboratorios(string blocoId)

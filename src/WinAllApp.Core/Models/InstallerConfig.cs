@@ -153,6 +153,14 @@ namespace WinAllApp.Core.Models
         [DataMember(Name = "destino", Order = 15)]
         public string Destino { get; set; }
 
+        /// <summary>
+        /// Opções do "winget download" que trazem um instalador do mesmo tipo do "instalador" acima (ex.:
+        /// "--installer-type nullsoft --scope machine"), para os "argumentos" silenciosos continuarem valendo.
+        /// Sem este campo o app avisa da versão nova, mas não troca o arquivo da pasta de rede.
+        /// </summary>
+        [DataMember(Name = "wingetDownload", Order = 16)]
+        public string WingetDownload { get; set; }
+
         public override string ToString() => Nome ?? Id;
     }
 }

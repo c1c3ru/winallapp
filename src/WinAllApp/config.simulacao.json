@@ -9,7 +9,8 @@
         { "id": "MAT", "nome": "Matemática", "sala": "SIMULAÇÃO", "programas": [ "geogebra", "octave" ] },
         { "id": "FALHAS", "nome": "Teste de falhas", "sala": "SIMULAÇÃO", "programas": [ "falha", "reinicio", "inexistente" ] },
         { "id": "MOTOR", "nome": "Motor: 4 categorias", "sala": "SIMULAÇÃO", "programas": [ "mock-winget", "mock-licenciado", "mock-gratuito", "mock-copia" ] },
-        { "id": "WIN7", "nome": "Windows 7: versões novas", "sala": "SIMULAÇÃO", "programas": [ "mock-python", "mock-vs2022" ] }
+        { "id": "WIN7", "nome": "Windows 7: versões novas", "sala": "SIMULAÇÃO", "programas": [ "mock-python", "mock-vs2022" ] },
+        { "id": "ATUALIZAR", "nome": "Atualização de programas", "sala": "SIMULAÇÃO", "programas": [ "mock-atualizar", "mock-licenciado" ] }
       ]
     },
     {
@@ -34,6 +35,7 @@
     { "id": "mock-licenciado", "nome": "AutoCAD (licenciado, fictício)", "categoria": "offline_licenciado", "instalador": "Pacote Licenciado\\setup-licenciado.ps1", "tipo": "ps1", "argumentos": "/qb /norestart", "observacao": "Instalador da pasta de rede; a ativação da licença é manual." },
     { "id": "mock-gratuito", "nome": "GNU Octave 4.0 (gratuito, fictício)", "categoria": "offline_gratuito", "instalador": "octave-setup.ps1", "tipo": "ps1", "argumentos": "/S" },
     { "id": "mock-copia", "nome": "Winplot (cópia de pasta, fictício)", "categoria": "copia_pasta", "instalador": "Portatil" },
+    { "id": "mock-atualizar", "nome": "Programa com versão nova (fictício)", "categoria": "gerenciador", "instalador": "Atualizar\\setup.ps1", "tipo": "ps1", "wingetId": "Simulacao.Programa", "wingetDownload": "--installer-type exe" },
     { "id": "mock-python", "nome": "Python 3.13 (fictício)", "versao": "3.13", "categoria": "gerenciador", "wingetId": "Python.Python.3.13", "chocoId": "python3", "chocoVersao": "3.8.10", "windowsMinimo": "10" },
     { "id": "mock-vs2022", "nome": "Visual Studio 2022 (fictício)", "versao": "2022", "categoria": "gerenciador", "wingetId": "Microsoft.VisualStudio.2022.Community", "windowsMinimo": "10" }
   ]
