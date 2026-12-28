@@ -1,10 +1,12 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
 using WinAllApp.Core.Services;
+using WinAllApp.Core.Services.Atualizacao;
 using WinAllApp.Core.Services.Padronizacao;
 using WinAllApp.Core.ViewModels;
 
@@ -61,6 +63,7 @@ namespace WinAllApp
             }
 
             var viewModel = CriarViewModel(carga, ambiente);
+            viewModel.RegistrarMensagem("WinAllApp " + VersaoDoApp);
             viewModel.RegistrarMensagem("Configuração: " + origem);
             viewModel.RegistrarMensagem("Pasta de rede (fonte primária): " + viewModel.PastaRede);
             viewModel.RegistrarMensagem("Sistema: " + ambiente.Resumo());
@@ -71,16 +74,51 @@ namespace WinAllApp
             var janela = WindowFactory.CriarJanelaPrincipal(viewModel);
             if (simulacao) janela.Title += " — MODO SIMULAÇÃO";
 
+            janela.Title += " · " + VersaoDoApp;
+
+            var telaAberta = false; // tutorial, padronização ou atualização de programas: não reiniciar por baixo delas
+            void ComTelaAberta(Action mostrar)
+            {
+                telaAberta = true;
+                try { mostrar(); }
+                finally { telaAberta = false; }
+            }
+
+            if (!simulacao)
+            {
+                var executavel = typeof(Program).Assembly.Location;
+                AtualizadorApp.LimparAnteriores(executavel);
+                viewModel.Atualizacao = new AtualizacaoAppViewModel(new AtualizadorApp(new BaixadorHttp(), VersaoDoApp), executavel,
+                    () => viewModel.Ocupado || telaAberta, () => Reiniciar(app, executavel, args), viewModel.RegistrarMensagem);
+            }
+
             var tutorial = new PreferenciasUsuario();
             janela.Loaded += (s, e) =>
             {
                 viewModel.VerificarPastaRedeCommand.Execute(null);
-                if (DeveMostrarOnboarding(args, tutorial)) WindowFactory.MostrarOnboarding(janela, tutorial);
+                _ = viewModel.Atualizacao?.VerificarAsync(); // em segundo plano; as falhas vão para o registro
+                if (DeveMostrarOnboarding(args, tutorial)) ComTelaAberta(() => WindowFactory.MostrarOnboarding(janela, tutorial));
             };
-            viewModel.TutorialSolicitado += (s, e) => WindowFactory.MostrarOnboarding(janela, tutorial);
+            viewModel.TutorialSolicitado += (s, e) => ComTelaAberta(() => WindowFactory.MostrarOnboarding(janela, tutorial));
             viewModel.PadronizacaoSolicitada += (s, e) =>
-                WindowFactory.MostrarPadronizacao(janela, CriarPadronizacao(ambiente, simulacao));
+                ComTelaAberta(() => WindowFactory.MostrarPadronizacao(janela, CriarPadronizacao(ambiente, simulacao)));
+            viewModel.AtualizacoesSolicitadas += (s, e) =>
+            {
+                ComTelaAberta(() => WindowFactory.MostrarAtualizarProgramas(janela, viewModel.CriarAtualizacaoDeProgramas(new ExecutorConsole())));
+                viewModel.AtualizarDisponibilidade();
+            };
             return app.Run(janela);
+        }
+
+        /// <summary>Versão do Directory.Build.props gravada no .exe (ex.: "0.6.0").</summary>
+        public static string VersaoDoApp => typeof(Program).Assembly.GetName().Version.ToString(3);
+
+        /// <summary>Abre o .exe recém-trocado com os mesmos parâmetros (já elevado, sem novo aviso do UAC) e encerra este.</summary>
+        private static void Reiniciar(Application app, string executavel, string[] args)
+        {
+            var linha = string.Join(" ", args.Select(a => "\"" + a.TrimEnd('\\') + "\""));
+            Process.Start(new ProcessStartInfo(executavel, linha) { UseShellExecute = false });
+            app.Shutdown();
         }
 
         public static string PastaDoExecutavel => AppDomain.CurrentDomain.BaseDirectory;

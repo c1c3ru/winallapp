@@ -26,8 +26,19 @@ instala tudo em fila, de forma silenciosa, sem travar a janela.
 
 ## 2. Como baixar
 
-Na página **Releases** do GitHub, pré-versão **`ultima-build`**, baixe o arquivo **`WinAllApp.exe`**.
-Ela é atualizada automaticamente a cada alteração que passa em todos os testes.
+Na página [**Releases**](https://github.com/c1c3ru/winallapp/releases) do GitHub há dois tipos de download do **`WinAllApp.exe`**:
+
+- **Versão estável numerada** (`v1.0.0`, `v1.1.0`…): a indicada para os laboratórios. Só sai quando a TI manda publicar.
+- **Pré-versão `ultima-build`**: atualizada a cada alteração que passa em todos os testes, para experimentar.
+
+Enquanto não houver uma versão estável com o `WinAllApp.exe` anexado, use a `ultima-build`.
+
+### Atualização do próprio WinAllApp
+
+Ao abrir, o app procura em segundo plano uma versão **estável** mais nova. Se houver, uma faixa verde mostra
+"Nova versão X disponível"; **Atualizar agora** baixa, confere o SHA-256 e a versão, troca o `.exe` e reabre o app.
+Se algo não conferir, o `.exe` atual fica como está. Sem internet o app funciona normalmente.
+Nada é trocado sem o clique, e o app não reinicia no meio de uma instalação.
 
 ## 3. Como executar (passo a passo)
 
@@ -80,6 +91,24 @@ Windows 10 ou 11 e ajusta os comandos. Ativadores não oficiais não são usados
 Programas (Chrome, WPS…), manutenção de disco e etiquetas continuam manuais. Detalhes em `STATUS_AUTOMACAO_CHECKLIST.md`.
 
 Com `--simulacao` a tela funciona igual, mas nada é executado no computador.
+
+### Atualizar os programas
+
+Abra o laboratório e clique em **Atualizar programas** (sem laboratório aberto, a tela mostra o catálogo inteiro).
+O app compara a versão **neste PC**, a da **pasta de rede** e a **publicada** no winget. Nada vem marcado, e cada ação
+mostra a lista e pede confirmação:
+
+| Botão | O que faz |
+|---|---|
+| **Baixar para a pasta de rede** | Baixa a versão nova com o winget (que confere o SHA-256) e troca o instalador da rede. O antigo vai para a subpasta `_anteriores` |
+| **Atualizar neste PC** | Instala por cima, pelo instalador da rede. Só usa o winget direto quando o programa não está na rede |
+
+- Com o instalador na rede, o PC segue a versão **de lá**, para a sala inteira ficar igual: primeiro baixe para a rede, depois atualize os PCs.
+- A versão que está na rede fica anotada em `instalador.versao.txt`. Se alguém trocar o arquivo à mão, a tela mostra "sem registro".
+- Para voltar atrás, copie o arquivo de `_anteriores` de volta com o nome original e apague o `.versao.txt`.
+- **Windows 7** não tem winget: atualize a rede num PC com Windows 10/11. Antes, confirme que a versão nova ainda roda no 7.
+- Licenciados, cópias de pasta e programas sem pacote no winget aparecem com o motivo e continuam manuais.
+- É preciso ter permissão de escrita na pasta de rede para usar o primeiro botão.
 
 ### Opções de linha de comando
 
@@ -171,6 +200,7 @@ Acrescente um item em `programas` e coloque o `id` na lista do laboratório. Exe
 | `tipo` | não | `exe`, `msi`, `ps1` (PowerShell), `bat` ou `cmd` (deduzido pela extensão) |
 | `argumentos` | recomendado | Parâmetros silenciosos (`/S`, `/quiet`, `/VERYSILENT`…). MSI usa `/qn /norestart` por padrão |
 | `wingetId`, `wingetVersao` | não | Pacote e versão fixa no winget (Windows 10/11) |
+| `wingetDownload` | não | Opções do `winget download` que trazem um instalador do **mesmo tipo** do campo `instalador` (ex.: `--installer-type nullsoft --scope machine`). Sem ele, o app avisa da versão nova mas não troca o arquivo da rede |
 | `chocoId`, `chocoVersao` | não | Pacote e versão fixa no Chocolatey (Windows 7/8.1) |
 | `windowsMinimo` | não | `7`, `8.1`, `10` ou `11`. Abaixo disso, aviso "Versão incompatível com o SO" |
 | `destino` | não | Só `copia_pasta`: pasta local (padrão `pastaDestinoCopias\id`) |
@@ -181,8 +211,8 @@ Acrescente um item em `programas` e coloque o `id` na lista do laboratório. Exe
 ## 6. Preparar a pasta de rede (tarefa da TI)
 
 A pasta `\\servidor\instaladores` precisa ter os instaladores e pastas citados no `config.json`.
-Para os programas com pacote no winget, uma máquina Windows 10/11 da TI pode baixá-los para a pasta com
-`winget download` (isso **não** faz parte do WinAllApp, que só instala nas máquinas dos laboratórios):
+Para os programas com `wingetDownload` no `config.json`, o botão **Atualizar programas** baixa o instalador para a pasta.
+Os demais com pacote no winget podem ser baixados à mão numa máquina Windows 10/11 da TI:
 
 ```powershell
 winget download --id GeoGebra.Classic -d \\servidor\instaladores\GeoGebra
@@ -209,6 +239,16 @@ dotnet test tests/WinAllApp.UI.Tests -c Release     # só Windows (abre as telas
 Funciona com o SDK .NET 8 em Windows ou Linux, sem Visual Studio.
 Saída: `src/WinAllApp/bin/Release/net48/WinAllApp.exe` (arquivo único, com a logo e o ícone do IFCE).
 O CI (`.github/workflows/build.yml`) compila em Release no `windows-latest`, roda os testes e publica o `ultima-build`.
+
+### Publicar uma versão estável
+
+1. Ajuste `<Version>` no `Directory.Build.props` (ex.: `1.0.0`) e leve para a `main`.
+2. No GitHub: **Actions → build-windows → Run workflow**, branch `main`, preencha **Publicar versão ESTÁVEL** com o mesmo número.
+3. Depois de todos os testes, o CI cria a Release `v1.0.0` com `WinAllApp.exe` e `versao.json` (versão, tamanho e SHA-256).
+
+A partir daí, todo WinAllApp mais antigo (0.6.0 em diante) mostra o aviso. Não crie Releases à mão: sem o `versao.json`
+na Release mais recente, o aviso para de aparecer. O SHA-256 protege contra download corrompido ou trocado no caminho, mas não
+contra alguém com acesso à conta do GitHub: mantenha a verificação em duas etapas ativada nela.
 
 Andamento e decisões: [`STATUS_MOTOR_ADAPTATIVO.md`](STATUS_MOTOR_ADAPTATIVO.md), [`STATUS_RELEASE.md`](STATUS_RELEASE.md)
 e [`STATUS_INSTALLER.md`](STATUS_INSTALLER.md).

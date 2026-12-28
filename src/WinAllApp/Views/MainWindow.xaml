@@ -245,6 +245,20 @@
       </Grid>
     </Border>
 
+    <!-- ===== Versão estável nova do próprio WinAllApp ===== -->
+    <Border x:Name="FaixaAtualizacao" DockPanel.Dock="Top" Background="#FFE6F4EA" BorderBrush="{StaticResource CorPrimaria}"
+            BorderThickness="0,0,0,1" Padding="16,8"
+            Visibility="{Binding Atualizacao.Visivel, Converter={StaticResource BoolParaVisivel}, FallbackValue=Collapsed}">
+      <DockPanel>
+        <Button x:Name="BotaoDepois" DockPanel.Dock="Right" Content="Depois" Style="{StaticResource Botao}" Margin="0"
+                Command="{Binding Atualizacao.DepoisCommand}" />
+        <Button x:Name="BotaoAtualizarApp" DockPanel.Dock="Right" Content="Atualizar agora" Style="{StaticResource Botao}"
+                FontWeight="SemiBold" Margin="12,0,8,0" Command="{Binding Atualizacao.AtualizarCommand}"
+                ToolTip="Baixa, confere e abre a versão nova" />
+        <TextBlock x:Name="TextoAtualizacao" Text="{Binding Atualizacao.Texto}" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
     <!-- ===== Menu lateral: 1) Bloco  2) Laboratório ===== -->
     <Border DockPanel.Dock="Left" Width="260" Background="{StaticResource CorLateral}"
             BorderBrush="{StaticResource CorBorda}" BorderThickness="0,0,1,0">
@@ -263,6 +277,9 @@
           <TextBlock Text="Sistema" Style="{StaticResource Rotulo}" />
           <TextBlock x:Name="TextoAmbiente" Text="{Binding ResumoAmbiente, Mode=OneWay}" TextWrapping="Wrap" FontSize="12"
                      Foreground="{StaticResource CorTextoSecundario}" Margin="0,0,0,10" />
+          <Button x:Name="BotaoAtualizarProgramas" Content="Atualizar programas" Style="{StaticResource Botao}" Margin="0,0,0,8"
+                  Command="{Binding AbrirAtualizacoesCommand}"
+                  ToolTip="Procura versões novas dos programas do laboratório aberto. Nada muda sem a sua confirmação." />
           <StackPanel Orientation="Horizontal">
             <Button x:Name="BotaoTutorial" Content="Tutorial" Style="{StaticResource Botao}"
                     Command="{Binding AbrirTutorialCommand}" />

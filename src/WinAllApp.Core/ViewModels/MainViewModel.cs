@@ -39,6 +39,7 @@ namespace WinAllApp.Core.ViewModels
         private CancellationTokenSource _cancelamentoBusca;
         private Task _verificacaoArquivos = Task.CompletedTask;
         private bool _verificandoArquivos;
+        private AtualizacaoAppViewModel _atualizacao;
 
         public MainViewModel(InstallerConfig config, string pastaInstaladores, IProcessRunner runner)
             : this(new LabCatalog(config), new InstallQueue(runner, pastaInstaladores))
@@ -65,6 +66,7 @@ namespace WinAllApp.Core.ViewModels
             VerificarPastaRedeCommand = new AsyncRelayCommand(VerificarPastaRedeAsync, () => !_verificandoPastaRede && !Ocupado);
             AbrirTutorialCommand = new RelayCommand(() => TutorialSolicitado?.Invoke(this, EventArgs.Empty));
             AbrirPadronizacaoCommand = new RelayCommand(() => PadronizacaoSolicitada?.Invoke(this, EventArgs.Empty), () => !Ocupado);
+            AbrirAtualizacoesCommand = new RelayCommand(() => AtualizacoesSolicitadas?.Invoke(this, EventArgs.Empty), () => !Ocupado);
             LimparPesquisaCommand = new RelayCommand(() => SearchText = string.Empty, () => TemPesquisa);
             FecharErroCommand = new RelayCommand(LimparErro, () => TemErro);
             PastaRedeStatus = "Pasta de rede: ainda não verificada.";
@@ -93,6 +95,7 @@ namespace WinAllApp.Core.ViewModels
         public AsyncRelayCommand VerificarPastaRedeCommand { get; }
         public RelayCommand AbrirTutorialCommand { get; }
         public RelayCommand AbrirPadronizacaoCommand { get; }
+        public RelayCommand AbrirAtualizacoesCommand { get; }
         public RelayCommand LimparPesquisaCommand { get; }
         public RelayCommand FecharErroCommand { get; }
 
@@ -101,6 +104,27 @@ namespace WinAllApp.Core.ViewModels
 
         /// <summary>Disparado pelo botão "Padronizar Windows"; a janela abre a tela do checklist (tópicos 3 a 9.7).</summary>
         public event EventHandler PadronizacaoSolicitada;
+
+        /// <summary>Disparado pelo botão "Atualizar programas"; a janela abre a comparação de versões.</summary>
+        public event EventHandler AtualizacoesSolicitadas;
+
+        /// <summary>Faixa de versão nova do próprio app. null na simulação e nos testes: a faixa não aparece.</summary>
+        public AtualizacaoAppViewModel Atualizacao
+        {
+            get => _atualizacao;
+            set => Set(ref _atualizacao, value);
+        }
+
+        /// <summary>Tela de atualização para o laboratório aberto ou, sem laboratório, para o catálogo inteiro.</summary>
+        public AtualizarProgramasViewModel CriarAtualizacaoDeProgramas(Services.Atualizacao.IExecutorConsole console)
+        {
+            var titulo = LaboratorioSelecionado == null ? "Todos os programas" : $"{BlocoSelecionado?.Nome} · {Titulo}";
+            var programas = LaboratorioSelecionado == null ? _catalogo.Programas : _catalogo.ObterProgramas(LaboratorioSelecionado);
+            return new AtualizarProgramasViewModel(titulo, programas, new Services.Atualizacao.AtualizadorProgramas(Contexto, console), _fila, AdicionarLog);
+        }
+
+        /// <summary>Confere de novo a pasta de rede (depois que a tela de atualização pode ter trocado instaladores).</summary>
+        public void AtualizarDisponibilidade() => IniciarVerificacaoArquivos(TimeSpan.Zero);
 
         /// <summary>Máquina detectada (ou simulada) usada no roteamento winget/Chocolatey.</summary>
         public AmbienteSistema Ambiente => _fila.Roteador.Contexto.Ambiente;
@@ -737,6 +761,7 @@ namespace WinAllApp.Core.ViewModels
             CancelarCommand.NotificarMudanca();
             VerificarPastaRedeCommand.NotificarMudanca();
             AbrirPadronizacaoCommand.NotificarMudanca();
+            AbrirAtualizacoesCommand.NotificarMudanca();
         }
 
         private void AdicionarLog(string linha) => Log.Add($"{DateTime.Now:HH:mm:ss}  {linha}");

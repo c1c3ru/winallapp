@@ -4,7 +4,14 @@ on:
   push:
     branches: [ main, 'claude/**' ]
   pull_request:
+  # "Run workflow" sem preencher nada só recompila. Com a versão preenchida, publica uma versão estável:
+  # é essa que os computadores dos laboratórios recebem pelo aviso "Nova versão disponível".
   workflow_dispatch:
+    inputs:
+      versao_estavel:
+        description: 'Publicar versão ESTÁVEL (ex.: 1.0.0). Deixe vazio para só recompilar.'
+        required: false
+        default: ''
 
 jobs:
   build:
@@ -13,6 +20,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Conferir o pedido de versão estável
+        if: github.event_name == 'workflow_dispatch' && inputs.versao_estavel != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ inputs.versao_estavel }}
+        run: bash .github/scripts/versao-estavel.sh conferir
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -71,3 +86,12 @@ jobs:
             --prerelease --target "$GITHUB_SHA" \
             --title "WinAllApp - última build (${GITHUB_REF_NAME})" \
             --notes "Executável único e portátil (.NET Framework 4.8, Windows 7 SP1 a 11), gerado automaticamente a partir do commit ${GITHUB_SHA::7}. Copie para o pendrive ou para a pasta de rede e execute como Administrador: o config.json com os laboratórios do BL1 e BL2 já vem embutido e o tutorial abre na primeira execução. Para testar sem instalar nada: WinAllApp.exe --simulacao (ou --simulacao --simular-windows 7)."
+
+      # Só roda a pedido e depois de todos os testes. Publica WinAllApp.exe e versao.json (versão, tamanho e SHA-256).
+      - name: Publicar versão estável
+        if: github.event_name == 'workflow_dispatch' && inputs.versao_estavel != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ inputs.versao_estavel }}
+        run: bash .github/scripts/versao-estavel.sh publicar src/WinAllApp/bin/Release/net48/WinAllApp.exe

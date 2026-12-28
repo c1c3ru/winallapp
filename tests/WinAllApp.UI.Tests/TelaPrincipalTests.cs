@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using WinAllApp.Core.Services;
+using WinAllApp.Core.Services.Atualizacao;
 using WinAllApp.Core.ViewModels;
 using Xunit;
 
@@ -491,6 +492,116 @@ namespace WinAllApp.UI.Tests
                         ((TextBlock)janela.FindName("TextoResumoFinal")).Text);
                     Assert.Equal(11, ((ListBox)janela.FindName("ListaEtapas")).Items.Count);
                     Capturar(janela, "16-padronizacao-concluida.png");
+                }
+                finally
+                {
+                    janela.Close();
+                }
+            });
+        }
+
+        /// <summary>
+        /// Simulação completa da atualização: winget.ps1 fictício de verdade no Windows PowerShell, download para a "rede",
+        /// instalação pelo arquivo baixado e a tela mostrando a versão nova.
+        /// </summary>
+        [Fact]
+        public void AtualizarProgramas_VerificaBaixaParaARedeEAtualizaOPc()
+        {
+            RodarEmSta(() =>
+            {
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+                var args = new[] { "--simulacao" };
+                var carga = Program.CarregarConfig(args, out _);
+                var principal = Program.CriarViewModel(carga, Program.CriarAmbiente(args, true, carga.PastaConfig));
+                principal.BlocoSelecionado = principal.Blocos.Single(b => b.Id == "BL1");
+                principal.LaboratorioSelecionado = principal.Laboratorios.Single(l => l.Id == "ATUALIZAR");
+
+                var vm = principal.CriarAtualizacaoDeProgramas(new ExecutorConsole());
+                var perguntas = new List<string>();
+                vm.Confirmar = p => { perguntas.Add(p); return true; };
+                var janela = WindowFactory.CriarAtualizarProgramas(vm);
+                janela.ShowActivated = false;
+                janela.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                janela.Show(); // já começa a verificar sozinha
+                try
+                {
+                    Processar(() => !vm.Ocupado && vm.Programas[0].Situacao != null, TimeSpan.FromSeconds(40));
+                    var item = vm.Programas[0];
+                    Assert.Equal("2.9.0", item.InstaladaTexto);
+                    Assert.Equal("não está lá", item.NaRedeTexto);
+                    Assert.Equal("2.10.0", item.PublicadaTexto);
+
+                    var caixas = CheckBoxes((ItemsControl)janela.FindName("ListaAtualizacoes"));
+                    Assert.False(caixas[0].IsChecked == true);
+                    Assert.False(caixas[1].IsEnabled); // licenciado: manual
+                    caixas[0].IsChecked = true;
+                    Processar();
+                    Capturar(janela, "17-atualizar-programas.png");
+
+                    ((Button)janela.FindName("BotaoBaixar")).Command.Execute(null);
+                    Processar(() => !vm.Ocupado, TimeSpan.FromSeconds(40));
+                    Assert.False(item.Falhou, item.Resumo);
+                    Assert.Equal("2.10.0", item.NaRedeTexto);
+                    Assert.True(File.Exists(Path.Combine(carga.PastaConfig, "mock-installers", "Atualizar", "setup.ps1")));
+
+                    ((Button)janela.FindName("BotaoAtualizarPc")).Command.Execute(null);
+                    Processar(() => !vm.Ocupado, TimeSpan.FromSeconds(40));
+                    Assert.False(item.Falhou, item.Resumo);
+                    Assert.Equal("2.10.0", item.InstaladaTexto);
+                    Assert.Equal(2, perguntas.Count);
+                    Processar();
+                    Capturar(janela, "18-atualizar-programas-concluido.png");
+                }
+                finally
+                {
+                    janela.Close();
+                }
+            });
+        }
+
+        private sealed class BaixadorFalso : IBaixador
+        {
+            public Task<string> LerTextoAsync(string url, CancellationToken cancelamento) =>
+                Task.FromResult("{\"versao\":\"99.0.0\",\"sha256\":\"" + new string('0', 64) + "\",\"tamanho\":4}");
+
+            public Task BaixarAsync(string url, string destino, long tamanhoMaximo, CancellationToken cancelamento)
+            {
+                File.WriteAllBytes(destino, new byte[] { 1, 2, 3, 4 });
+                return Task.CompletedTask;
+            }
+        }
+
+        [Fact]
+        public void FaixaDeVersaoNova_SoApareceQuandoHaUma_EMostraAFalha()
+        {
+            RodarEmSta(() =>
+            {
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+                var carga = ConfigLoader.CarregarArquivo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TestData", "config.teste.json"));
+                var vm = new MainViewModel(carga.Config, carga.PastaConfig, new RunnerFalso());
+                var janela = WindowFactory.CriarJanelaPrincipal(vm);
+                janela.ShowActivated = false;
+                janela.Show();
+                try
+                {
+                    Processar();
+                    var faixa = (FrameworkElement)janela.FindName("FaixaAtualizacao");
+                    Assert.False(faixa.IsVisible);
+
+                    var exe = Path.Combine(Path.GetTempPath(), "winallapp-ui-" + Guid.NewGuid().ToString("N") + ".exe");
+                    File.WriteAllText(exe, "antigo");
+                    vm.Atualizacao = new AtualizacaoAppViewModel(new AtualizadorApp(new BaixadorFalso(), "0.6.0"), exe, null,
+                        () => throw new InvalidOperationException("não devia reiniciar"), vm.RegistrarMensagem);
+                    _ = vm.Atualizacao.VerificarAsync();
+                    Processar(() => vm.Atualizacao.Visivel, TimeSpan.FromSeconds(10));
+                    Processar();
+                    Assert.True(faixa.IsVisible);
+                    Capturar(janela, "19-versao-nova.png");
+
+                    ((Button)janela.FindName("BotaoAtualizarApp")).Command.Execute(null);
+                    Processar(() => !vm.Atualizacao.Atualizando, TimeSpan.FromSeconds(10));
+                    Assert.Contains("SHA-256", ((TextBlock)janela.FindName("TextoAtualizacao")).Text);
+                    Assert.Equal("antigo", File.ReadAllText(exe));
                 }
                 finally
                 {

@@ -16,6 +16,7 @@ namespace WinAllApp
         public const string RecursoJanelaPrincipal = "WinAllApp.Views.MainWindow.xaml";
         public const string RecursoOnboarding = "WinAllApp.Views.OnboardingWindow.xaml";
         public const string RecursoPadronizacao = "WinAllApp.Views.PadronizacaoWindow.xaml";
+        public const string RecursoAtualizarProgramas = "WinAllApp.Views.AtualizarProgramasWindow.xaml";
         public const string RecursoLogo = "WinAllApp.Imagens.logo-ifce.png";
 
         public static Window CriarJanelaPrincipal(object viewModel)
@@ -67,6 +68,33 @@ namespace WinAllApp
         public static void MostrarPadronizacao(Window dona, PadronizacaoViewModel viewModel)
         {
             var janela = CriarPadronizacao(viewModel);
+            if (dona.IsVisible) janela.Owner = dona;
+            else janela.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            janela.ShowDialog();
+        }
+
+        /// <summary>Cria a janela "Atualizar programas" (sem exibir). Fechar no meio de uma operação a cancela antes.</summary>
+        public static Window CriarAtualizarProgramas(AtualizarProgramasViewModel viewModel)
+        {
+            var janela = (Window)CarregarXaml(RecursoAtualizarProgramas);
+            janela.DataContext = viewModel;
+            if (viewModel.Confirmar == null)
+                viewModel.Confirmar = texto => MessageBox.Show(janela, texto, "Atualizar programas",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+            janela.Loaded += (s, e) => viewModel.VerificarCommand.Execute(null);
+            janela.Closing += (s, e) =>
+            {
+                if (!viewModel.Ocupado) return;
+                e.Cancel = true;
+                viewModel.Cancelar();
+            };
+            return janela;
+        }
+
+        /// <summary>Mostra a atualização de programas como janela modal sobre a principal.</summary>
+        public static void MostrarAtualizarProgramas(Window dona, AtualizarProgramasViewModel viewModel)
+        {
+            var janela = CriarAtualizarProgramas(viewModel);
             if (dona.IsVisible) janela.Owner = dona;
             else janela.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             janela.ShowDialog();
