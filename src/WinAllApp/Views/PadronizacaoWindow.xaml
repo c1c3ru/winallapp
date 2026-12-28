@@ -211,7 +211,7 @@
       <StackPanel Grid.Row="0" Margin="0,0,0,10">
         <TextBlock Text="Etapas" FontSize="17" FontWeight="SemiBold" />
         <TextBlock Style="{StaticResource Nota}"
-                   Text="Ativação, contas, UAC em Nunca notificar, papel de parede, GPOs de tema e plano de fundo, Windows Update desabilitado, novo nome, impressora (se marcada) e limpeza. Cada etapa mostra ✔, ! ou ✖ ao terminar." />
+                   Text="WinRAR (se marcado), ativação, contas, UAC em Nunca notificar, papel de parede, GPOs de tema e plano de fundo, Windows Update desabilitado, novo nome, impressora (se marcada) e limpeza. Cada etapa mostra ✔, ! ou ✖ ao terminar." />
       </StackPanel>
       <Border Grid.Row="1" BorderBrush="{StaticResource CorBorda}" BorderThickness="1">
         <ListBox x:Name="ListaEtapas" ItemsSource="{Binding Etapas}" BorderThickness="0"
