@@ -61,11 +61,12 @@ Marque **Não mostrar novamente** no tutorial para ele não abrir nas próximas 
 
 ### Padronizar o Windows 10/11 (checklist da TI)
 
-O botão **Padronizar Windows**, no menu lateral, abre a tela do checklist institucional (tópicos 3 a 8, 9.6 e 9.7 do
+O botão **Padronizar Windows**, no menu lateral, abre a tela do checklist institucional (tópicos 2 a 8, 9.6 e 9.7 do
 manual). Preencha e clique em **Padronizar agora**; o app mostra a lista do que vai mudar e pede confirmação.
 
 | Campo | O que acontece |
 |---|---|
+| Instalar o WinRAR | Marcado por padrão. Copia a pasta `Softwares Pós-Formatação\WinRar` do servidor para `C:\Users\Public\Downloads\WinAllApp\WinRAR` e roda o instalador (64 ou 32 bits, conforme o Windows) em silêncio. A licença `rarreg.key`, se estiver na pasta, vai junto |
 | Bloco, Local e Nº | Renomeia para `BLOCO-LOCAL-XX` (ADM, BL1, BL2 ou BL3; local até 8 letras). Vale depois de reiniciar |
 | Senha da Informatica | Cria ou ajusta a conta **Informatica** (Administrador, com senha) |
 | Aluno ou Bolsista | Cria **Aluno** (Usuário Padrão, sem senha, papel de parede Lab) ou **Bolsista** (Administrador, sem senha, papel Adm) |

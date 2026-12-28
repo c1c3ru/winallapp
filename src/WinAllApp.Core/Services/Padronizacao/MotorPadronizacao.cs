@@ -66,7 +66,7 @@ namespace WinAllApp.Core.Services.Padronizacao
     }
 
     /// <summary>
-    /// Automação dos tópicos 3 a 8, 9.6 (impressora genérica por IP) e 9.7 do checklist institucional, no Windows 10 e 11.
+    /// Automação dos tópicos 2 (WinRAR, opcional), 3 a 8, 9.6 (impressora genérica por IP) e 9.7 do checklist institucional, no Windows 10 e 11.
     /// Planejar monta as etapas conforme o Windows e as opções; ExecutarAsync roda uma de cada vez.
     /// </summary>
     public sealed class MotorPadronizacao
@@ -83,6 +83,9 @@ namespace WinAllApp.Core.Services.Padronizacao
         public TimeSpan TimeoutScript { get; set; } = TimeSpan.FromMinutes(10);
         public TimeSpan TimeoutRede { get; set; } = TimeSpan.FromSeconds(5);
         public TimeSpan TimeoutCopia { get; set; } = TimeSpan.FromSeconds(60);
+
+        /// <summary>Escolhe o instalador do WinRAR de 64 ou 32 bits.</summary>
+        public bool Sistema64Bits { get; set; } = Environment.Is64BitOperatingSystem;
 
         public IReadOnlyList<EtapaPadronizacao> Planejar(OpcoesPadronizacao opcoes, VersaoPadronizacao versao)
         {
@@ -105,6 +108,13 @@ namespace WinAllApp.Core.Services.Padronizacao
             var rede = new EtapaPadronizacao("rede", "8", "Testar a rede e a internet", null);
             rede.Acao = c => TestarRedeAsync(opcoes, c);
             etapas.Add(rede);
+
+            if (opcoes.InstalarWinRar)
+            {
+                var winrar = new EtapaPadronizacao("winrar", "2", "Instalar o WinRAR", ScriptsPadronizacao.WinRar());
+                winrar.Preparar = (etapa, c) => CopiarWinRarAsync(opcoes, etapa, c);
+                etapas.Add(winrar);
+            }
 
             var ativacao = new EtapaPadronizacao("ativacao", "3", "Ativar o Windows (chave da etiqueta)", ScriptsPadronizacao.Ativacao(versao));
             ativacao.Variaveis[ScriptsPadronizacao.VarChave] = (opcoes.ChaveProduto ?? string.Empty).Trim().ToUpperInvariant();
@@ -230,6 +240,13 @@ namespace WinAllApp.Core.Services.Padronizacao
                 opcoes.Perfil == PerfilDoUsuario.Aluno, TimeoutCopia, cancelamento).ConfigureAwait(false);
             etapa.Variaveis[ScriptsPadronizacao.VarPapelAdm] = papeis.Adm;
             etapa.Variaveis[ScriptsPadronizacao.VarPapelLab] = papeis.Lab ?? string.Empty;
+        }
+
+        private async Task CopiarWinRarAsync(OpcoesPadronizacao opcoes, EtapaPadronizacao etapa, CancellationToken cancelamento)
+        {
+            var pastaLocal = string.IsNullOrWhiteSpace(opcoes.PastaLocalWinRar) ? InstaladorWinRar.PastaLocalPadrao() : opcoes.PastaLocalWinRar;
+            etapa.Variaveis[ScriptsPadronizacao.VarInstalador] = await InstaladorWinRar.CopiarAsync(opcoes.PastaWinRar.Trim(), pastaLocal,
+                Sistema64Bits, TimeoutCopia, cancelamento).ConfigureAwait(false);
         }
 
         private async Task<ResultadoEtapa> TestarRedeAsync(OpcoesPadronizacao opcoes, CancellationToken cancelamento)
