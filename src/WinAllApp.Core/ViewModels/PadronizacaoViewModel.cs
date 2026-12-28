@@ -156,6 +156,25 @@ namespace WinAllApp.Core.ViewModels
             set { _opcoes.PastaPapeisDeParede = value ?? string.Empty; Mudou(); }
         }
 
+        public bool InstalarWinRar
+        {
+            get => _opcoes.InstalarWinRar;
+            set { _opcoes.InstalarWinRar = value; Mudou(); }
+        }
+
+        public string PastaWinRar
+        {
+            get => _opcoes.PastaWinRar;
+            set { _opcoes.PastaWinRar = value ?? string.Empty; Mudou(); }
+        }
+
+        /// <summary>Para testes e simulação: para onde a pasta do WinRAR é copiada.</summary>
+        public string PastaLocalWinRar
+        {
+            get => _opcoes.PastaLocalWinRar;
+            set => _opcoes.PastaLocalWinRar = value;
+        }
+
         /// <summary>Para testes e simulação: onde as imagens são copiadas.</summary>
         public string PastaLocalPapeis
         {

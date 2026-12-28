@@ -154,6 +154,15 @@
           <RadioButton x:Name="OpcaoBolsista" GroupName="Perfil" IsChecked="{Binding PerfilBolsista}" Margin="0,2"
                        Content="Bolsista · Administrador · papel de parede Adm" />
 
+          <TextBlock Text="WinRAR (tópico 2)" Style="{StaticResource Secao}" />
+          <CheckBox x:Name="CaixaWinRar" IsChecked="{Binding InstalarWinRar}" Content="Instalar o WinRAR" />
+          <StackPanel Margin="20,6,0,0" IsEnabled="{Binding InstalarWinRar}">
+            <TextBlock Text="Pasta de rede do WinRAR" Style="{StaticResource Rotulo}" />
+            <TextBox x:Name="CaixaPastaWinRar" Text="{Binding PastaWinRar, UpdateSourceTrigger=PropertyChanged}" />
+          </StackPanel>
+          <TextBlock Style="{StaticResource Nota}" Margin="20,4,0,0"
+                     Text="Copia a pasta para Downloads Públicos e instala em silêncio. Nada é executado direto do servidor." />
+
           <TextBlock Text="Ativação do Windows (tópico 3)" Style="{StaticResource Secao}" />
           <TextBlock Text="Chave da etiqueta do gabinete (opcional)" Style="{StaticResource Rotulo}" />
           <TextBox x:Name="CaixaChave" Text="{Binding ChaveProduto, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" MaxLength="29" />
@@ -202,7 +211,7 @@
       <StackPanel Grid.Row="0" Margin="0,0,0,10">
         <TextBlock Text="Etapas" FontSize="17" FontWeight="SemiBold" />
         <TextBlock Style="{StaticResource Nota}"
-                   Text="Ativação, contas, UAC em Nunca notificar, papel de parede, GPOs de tema e plano de fundo, Windows Update desabilitado, novo nome, impressora (se marcada) e limpeza. Cada etapa mostra ✔, ! ou ✖ ao terminar." />
+                   Text="WinRAR (se marcado), ativação, contas, UAC em Nunca notificar, papel de parede, GPOs de tema e plano de fundo, Windows Update desabilitado, novo nome, impressora (se marcada) e limpeza. Cada etapa mostra ✔, ! ou ✖ ao terminar." />
       </StackPanel>
       <Border Grid.Row="1" BorderBrush="{StaticResource CorBorda}" BorderThickness="1">
         <ListBox x:Name="ListaEtapas" ItemsSource="{Binding Etapas}" BorderThickness="0"

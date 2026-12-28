@@ -117,7 +117,7 @@ namespace WinAllApp
 
         /// <summary>
         /// Tela do checklist do Windows. Na simulação nada é executado no sistema (PowerShell e rede fictícios)
-        /// e os papéis de parede vêm de uma pasta temporária com imagens de exemplo.
+        /// e os papéis de parede e o WinRAR vêm de uma pasta temporária com arquivos de exemplo.
         /// </summary>
         public static PadronizacaoViewModel CriarPadronizacao(AmbienteSistema ambiente, bool simulacao)
         {
@@ -130,10 +130,16 @@ namespace WinAllApp
             Directory.CreateDirectory(ano);
             File.WriteAllBytes(Path.Combine(ano, "PapelParede – Adm.jpg"), new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 });
             File.WriteAllBytes(Path.Combine(ano, "PapelParede - Lab.jpg"), new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 });
+            var winrar = Path.Combine(raiz, "rede-winrar");
+            Directory.CreateDirectory(winrar);
+            File.WriteAllBytes(Path.Combine(winrar, "winrar-x64-exemplo.exe"), new byte[] { 0x4D, 0x5A });
+            File.WriteAllBytes(Path.Combine(winrar, "wrar-exemplo.exe"), new byte[] { 0x4D, 0x5A });
             return new PadronizacaoViewModel(new MotorPadronizacao(new ExecutorPowerShellSimulado(), new DiagnosticoRedeSimulado()), ambiente, executavel)
             {
                 PastaPapeisDeParede = Path.Combine(raiz, "rede"),
-                PastaLocalPapeis = Path.Combine(raiz, "local")
+                PastaLocalPapeis = Path.Combine(raiz, "local"),
+                PastaWinRar = winrar,
+                PastaLocalWinRar = Path.Combine(raiz, "local-winrar")
             };
         }
 
