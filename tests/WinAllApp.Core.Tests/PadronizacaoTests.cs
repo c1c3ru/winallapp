@@ -60,8 +60,22 @@ namespace WinAllApp.Core.Tests
             return raiz;
         }
 
+        /// <summary>Pasta de rede fictícia do WinRAR: instaladores de 64 e 32 bits, a licença e uma subpasta.</summary>
+        public static string CriarPastaWinRar()
+        {
+            var raiz = Dados.NovaPastaTemporaria();
+            File.WriteAllText(Path.Combine(raiz, "winrar-x64-701br.exe"), "64-bits");
+            File.WriteAllText(Path.Combine(raiz, "wrar701br.exe"), "32-bits");
+            File.WriteAllText(Path.Combine(raiz, "rarreg.key"), "licenca");
+            Directory.CreateDirectory(Path.Combine(raiz, "Temas"));
+            File.WriteAllText(Path.Combine(raiz, "Temas", "tema.theme.rar"), "tema");
+            return raiz;
+        }
+
         public static OpcoesPadronizacao Opcoes(PerfilDoUsuario perfil = PerfilDoUsuario.Aluno) => new OpcoesPadronizacao
         {
+            PastaWinRar = CriarPastaWinRar(),
+            PastaLocalWinRar = Path.Combine(Dados.NovaPastaTemporaria(), "winrar"),
             Bloco = "BL2",
             Local = "LIA",
             Numero = "07",
@@ -169,7 +183,128 @@ namespace WinAllApp.Core.Tests
             opcoes.AdicionarImpressora = true;
             opcoes.IpImpressora = "10.50.12.34";
             var ids = Planejar(opcoes, VersaoPadronizacao.Windows10).Select(e => e.Id).ToArray();
-            Assert.Equal(new[] { "sistema", "rede", "ativacao", "contas", "uac", "papel", "gpo", "update", "nome", "impressora", "limpeza" }, ids);
+            Assert.Equal(new[] { "sistema", "rede", "winrar", "ativacao", "contas", "uac", "papel", "gpo", "update", "nome", "impressora", "limpeza" }, ids);
+        }
+
+        // ---------- WinRAR (tópico 2) ----------
+
+        [Fact]
+        public void WinRarEOpcional()
+        {
+            var opcoes = ApoioPadronizacao.Opcoes();
+            opcoes.InstalarWinRar = false;
+            Assert.DoesNotContain(Planejar(opcoes, VersaoPadronizacao.Windows11), e => e.Id == "winrar");
+
+            opcoes.InstalarWinRar = true;
+            opcoes.PastaWinRar = "  ";
+            Assert.Contains("Informe a pasta de rede do WinRAR.", opcoes.Validar());
+            opcoes.InstalarWinRar = false;
+            Assert.Empty(opcoes.Validar());
+        }
+
+        [Fact]
+        public void PastaPadraoDoWinRarEhADoManual()
+        {
+            Assert.Equal(@"\\10.50.11.2\informatica\NAC - Núcleo de Atendimento ao Cliente\Programas\Softwares Pós-Formatação\WinRar",
+                new OpcoesPadronizacao().PastaWinRar);
+            Assert.True(new OpcoesPadronizacao().InstalarWinRar);
+        }
+
+        [Theory]
+        [InlineData(true, "winrar-x64-701br.exe")]
+        [InlineData(false, "wrar701br.exe")]
+        public void EscolheOInstaladorPelaArquiteturaEPelaVersaoMaisNova(bool sistema64, string esperado)
+        {
+            var arquivos = new[]
+            {
+                @"\\srv\WinRar\winrar-x64-624br.exe", @"\\srv\WinRar\winrar-x64-701br.exe",
+                @"\\srv\WinRar\wrar624br.exe", @"\\srv\WinRar\wrar701br.exe",
+                @"\\srv\WinRar\rarreg.key", @"\\srv\WinRar\Leia-me.txt", @"\\srv\WinRar\Outro.exe"
+            };
+            Assert.EndsWith(esperado, InstaladorWinRar.Escolher(arquivos, sistema64));
+        }
+
+        [Fact]
+        public void EscolhaDoInstaladorAceitaNomeSimplesENaoConfundeVersaoComArquitetura()
+        {
+            Assert.Equal("WinRar.exe", InstaladorWinRar.Escolher(new[] { "WinRar.exe", "setup.msi" }, sistema64Bits: true));
+            // "640" é a versão 6.40 de 32 bits, não um instalador de 64 bits.
+            Assert.Equal("winrar-x32-640br.exe", InstaladorWinRar.Escolher(new[] { "winrar-x32-640br.exe" }, sistema64Bits: false));
+            Assert.Null(InstaladorWinRar.Escolher(new[] { "winrar-x64-701br.exe" }, sistema64Bits: false));
+            Assert.Null(InstaladorWinRar.Escolher(new[] { "7z.exe", "leia.txt" }, sistema64Bits: true));
+        }
+
+        [Fact]
+        public void CopiaAPastaInteiraDoWinRarAntesDeInstalar()
+        {
+            var rede = ApoioPadronizacao.CriarPastaWinRar();
+            var local = Path.Combine(Dados.NovaPastaTemporaria(), "winrar");
+
+            var instalador = InstaladorWinRar.Copiar(rede, local, sistema64Bits: true);
+
+            Assert.Equal(Path.Combine(local, "winrar-x64-701br.exe"), instalador);
+            Assert.Equal("64-bits", File.ReadAllText(instalador));
+            Assert.Equal("licenca", File.ReadAllText(Path.Combine(local, "rarreg.key")));
+            Assert.True(File.Exists(Path.Combine(local, "Temas", "tema.theme.rar")));
+        }
+
+        [Fact]
+        public void CopiaDoWinRarFalhaComMensagemClara()
+        {
+            var vazia = Dados.NovaPastaTemporaria();
+            var semPasta = Assert.Throws<DirectoryNotFoundException>(() =>
+                InstaladorWinRar.Copiar(Path.Combine(vazia, "nao-existe"), Path.Combine(vazia, "local"), true));
+            Assert.Contains("Pasta do WinRAR não encontrada", semPasta.Message);
+
+            File.WriteAllText(Path.Combine(vazia, "winrar-x64-701br.exe"), "x");
+            var sem32 = Assert.Throws<FileNotFoundException>(() => InstaladorWinRar.Copiar(vazia, Path.Combine(vazia, "local"), false));
+            Assert.Contains("de 32 bits", sem32.Message);
+        }
+
+        [Fact]
+        public async Task EtapaDoWinRarCopiaParaODiscoLocalEPassaOInstaladorAoScript()
+        {
+            var ps = new PowerShellFalso();
+            var motor = new MotorPadronizacao(ps, new RedeFalsa()) { Sistema64Bits = false };
+            var opcoes = ApoioPadronizacao.Opcoes();
+            var plano = motor.Planejar(opcoes, VersaoPadronizacao.Windows11);
+            var winrar = Etapa(plano, "winrar");
+            Assert.Equal("2", winrar.Topico);
+
+            await motor.ExecutarAsync(new[] { winrar }, null, CancellationToken.None);
+
+            var variaveis = ps.Execucoes.Single().Value;
+            Assert.Equal(Path.Combine(opcoes.PastaLocalWinRar, "wrar701br.exe"), variaveis[ScriptsPadronizacao.VarInstalador]);
+            Assert.True(File.Exists(variaveis[ScriptsPadronizacao.VarInstalador]));
+            Assert.Single(variaveis);
+        }
+
+        [Fact]
+        public async Task SemAPastaDoWinRarAEtapaFalhaMasAsOutrasSeguem()
+        {
+            var ps = new PowerShellFalso();
+            var motor = new MotorPadronizacao(ps, new RedeFalsa());
+            var opcoes = ApoioPadronizacao.Opcoes();
+            opcoes.PastaWinRar = Path.Combine(Dados.NovaPastaTemporaria(), "sumiu");
+            var plano = motor.Planejar(opcoes, VersaoPadronizacao.Windows10);
+
+            var resultados = await motor.ExecutarAsync(plano, null, CancellationToken.None);
+
+            var indice = plano.ToList().FindIndex(e => e.Id == "winrar");
+            Assert.Equal(StatusEtapa.Falhou, resultados[indice].Status);
+            Assert.Contains("Pasta do WinRAR não encontrada", resultados[indice].Resumo);
+            Assert.DoesNotContain(ps.Execucoes, e => e.Key.Contains("WINALLAPP_INSTALADOR"));
+            Assert.Equal(StatusEtapa.Concluida, resultados[indice + 1].Status);
+        }
+
+        [Fact]
+        public void ScriptDoWinRarInstalaEmSilencioSoDoDiscoLocal()
+        {
+            var script = ScriptsPadronizacao.WinRar();
+            Assert.Contains("Start-Process -FilePath $instalador -ArgumentList '/S' -Wait -PassThru", script);
+            Assert.Contains("$env:WINALLAPP_INSTALADOR", script);
+            Assert.Contains("$instalador.StartsWith('\\\\')", script);
+            Assert.Contains(@"WinRAR\WinRAR.exe", script);
         }
 
         // ---------- 2) Contas e segurança ----------
@@ -624,7 +759,9 @@ namespace WinAllApp.Core.Tests
                 ApoioPadronizacao.Windows(windows), "/app/WinAllApp.exe")
             {
                 PastaPapeisDeParede = ApoioPadronizacao.CriarPastaPapeis(),
-                PastaLocalPapeis = Path.Combine(Dados.NovaPastaTemporaria(), "local")
+                PastaLocalPapeis = Path.Combine(Dados.NovaPastaTemporaria(), "local"),
+                PastaWinRar = ApoioPadronizacao.CriarPastaWinRar(),
+                PastaLocalWinRar = Path.Combine(Dados.NovaPastaTemporaria(), "winrar")
             };
             return vm;
         }
@@ -713,11 +850,11 @@ namespace WinAllApp.Core.Tests
             await EsperarAsync(() => vm.Etapas.All(e => e.Status != StatusEtapa.Pendente && e.Status != StatusEtapa.Executando));
 
             Assert.False(vm.Executando);
-            Assert.Equal(10, vm.Etapas.Count);
+            Assert.Equal(11, vm.Etapas.Count);
             var ativacao = vm.Etapas.Single(e => e.Etapa.Id == "ativacao");
             Assert.Equal(StatusEtapa.ConcluidaComAviso, ativacao.Status);
             Assert.Contains("nenhuma chave", ativacao.Resumo);
-            Assert.Equal("9 de 10 etapa(s) concluída(s), 1 com aviso. Reinicie o computador para aplicar o novo nome e as políticas.", vm.ResumoFinal);
+            Assert.Equal("10 de 11 etapa(s) concluída(s), 1 com aviso. Reinicie o computador para aplicar o novo nome e as políticas.", vm.ResumoFinal);
             Assert.Contains("Padronização iniciada no Windows 11: BL1-GEO-05", vm.Registro);
             Assert.DoesNotContain("Senha!2025", vm.Registro);
         }

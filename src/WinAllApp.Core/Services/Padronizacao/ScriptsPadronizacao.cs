@@ -22,6 +22,7 @@ namespace WinAllApp.Core.Services.Padronizacao
         public const string VarImpressoraIp = "WINALLAPP_IMPRESSORA_IP";
         public const string VarImpressoraNome = "WINALLAPP_IMPRESSORA_NOME";
         public const string VarExecutavel = "WINALLAPP_EXECUTAVEL";
+        public const string VarInstalador = "WINALLAPP_INSTALADOR";
 
         /// <summary>Drivers genéricos que vêm com o Windows, na ordem de preferência (nenhum de fabricante).</summary>
         public static readonly string[] DriversGenericos = { "Microsoft PCL6 Class Driver", "Microsoft PS Class Driver", "Generic / Text Only" };
@@ -76,6 +77,41 @@ namespace WinAllApp.Core.Services.Padronizacao
 
 
             """;
+
+        /// <summary>
+        /// Tópico 2: roda em silêncio (/S) o instalador do WinRAR que o app já copiou para o disco local
+        /// e confere se o WinRAR.exe apareceu. Nada é executado direto do servidor de arquivos.
+        /// </summary>
+        public static string WinRar() => Montar("""
+                $instalador = [string]$env:WINALLAPP_INSTALADOR
+                if (-not $instalador -or -not (Test-Path -LiteralPath $instalador)) {
+                    throw ('Instalador do WinRAR não encontrado no disco local: ' + $instalador)
+                }
+                if ($instalador.StartsWith('\\')) { throw 'O instalador precisa estar no disco local, não no servidor de arquivos.' }
+
+                $processo = Start-Process -FilePath $instalador -ArgumentList '/S' -Wait -PassThru
+                if ($processo.ExitCode -ne 0) {
+                    throw ('O instalador do WinRAR terminou com o código ' + $processo.ExitCode + '.')
+                }
+
+                $caminhos = @()
+                $appPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WinRAR.exe'
+                if (Test-Path -LiteralPath $appPath) {
+                    $registrado = (Get-ItemProperty -LiteralPath $appPath).'(default)'
+                    if ($registrado) { $caminhos += $registrado.Trim('"') }
+                }
+                foreach ($base in @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+                    if ($base) { $caminhos += (Join-Path $base 'WinRAR\WinRAR.exe') }
+                }
+                $exe = $caminhos | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+                if ($exe) {
+                    $versao = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+                    Resultado ('WinRAR ' + $versao + ' instalado em ' + (Split-Path -Parent $exe) + '.')
+                } else {
+                    Aviso 'O instalador terminou sem erro, mas o WinRAR.exe não apareceu em Arquivos de Programas.'
+                    Resultado 'Instalador do WinRAR executado.'
+                }
+            """);
 
         /// <summary>Confere o Windows pelo CIM (além do registro lido pelo app) e se o app está como Administrador.</summary>
         public static string VerificarSistema() => Montar("""

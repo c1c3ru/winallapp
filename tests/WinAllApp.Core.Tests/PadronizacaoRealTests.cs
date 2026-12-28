@@ -58,6 +58,7 @@ namespace WinAllApp.Core.Tests
                 yield return new KeyValuePair<string, string>("update-" + versao, ScriptsPadronizacao.WindowsUpdate(versao));
             }
             yield return new KeyValuePair<string, string>("sistema", ScriptsPadronizacao.VerificarSistema());
+            yield return new KeyValuePair<string, string>("winrar", ScriptsPadronizacao.WinRar());
             yield return new KeyValuePair<string, string>("contas", ScriptsPadronizacao.Contas());
             yield return new KeyValuePair<string, string>("uac", ScriptsPadronizacao.Uac());
             yield return new KeyValuePair<string, string>("papel", ScriptsPadronizacao.PapelDeParede());
@@ -290,6 +291,36 @@ namespace WinAllApp.Core.Tests
                     Remove-PrinterPort -Name 'IP_127.0.0.1' -ErrorAction SilentlyContinue
                     """));
             }
+        }
+
+        [WindowsFact]
+        public async Task WinRarRodaOInstaladorLocalComSEConfereOCodigo()
+        {
+            // Instaladores falsos compilados na hora: devolvem 0 só quando recebem exatamente "/S"; o outro devolve 5.
+            var pasta = Dados.NovaPastaTemporaria();
+            var certo = Path.Combine(pasta, "winrar-x64-teste.exe");
+            var quebrado = Path.Combine(pasta, "winrar-x64-quebrado.exe");
+            var compilar = await RodarAsync(ScriptsPadronizacao.Montar("""
+                $codigo = 'public static class Instalador { public static int Main(string[] a) { return (a.Length == 1 && a[0] == "/S") ? 0 : 3; } }'
+                Add-Type -TypeDefinition $codigo -OutputAssembly $env:WINALLAPP_CERTO -OutputType ConsoleApplication
+                Add-Type -TypeDefinition 'public static class Quebrado { public static int Main() { return 5; } }' -OutputAssembly $env:WINALLAPP_QUEBRADO -OutputType ConsoleApplication
+                """), new Dictionary<string, string> { ["WINALLAPP_CERTO"] = certo, ["WINALLAPP_QUEBRADO"] = quebrado });
+            Sucesso(compilar);
+
+            // Sem WinRAR no runner, o instalador falso termina bem mas o WinRAR.exe não aparece: aviso (2), ou 0 se já houver um.
+            var ok = await RodarAsync(ScriptsPadronizacao.WinRar(), new Dictionary<string, string> { [ScriptsPadronizacao.VarInstalador] = certo });
+            Sucesso(ok, 0, 2);
+            Assert.Contains("RESULTADO:", ok.Saida);
+
+            var falha = MotorPadronizacao.Interpretar(await RodarAsync(ScriptsPadronizacao.WinRar(),
+                new Dictionary<string, string> { [ScriptsPadronizacao.VarInstalador] = quebrado }));
+            Assert.Equal(StatusEtapa.Falhou, falha.Status);
+            Assert.Contains("código 5", falha.Resumo);
+
+            var semArquivo = MotorPadronizacao.Interpretar(await RodarAsync(ScriptsPadronizacao.WinRar(),
+                new Dictionary<string, string> { [ScriptsPadronizacao.VarInstalador] = Path.Combine(pasta, "nao-existe.exe") }));
+            Assert.Equal(StatusEtapa.Falhou, semArquivo.Status);
+            Assert.Contains("não encontrado no disco local", semArquivo.Resumo);
         }
 
         [WindowsFact]

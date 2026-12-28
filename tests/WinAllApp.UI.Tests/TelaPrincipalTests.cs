@@ -467,6 +467,18 @@ namespace WinAllApp.UI.Tests
                     Assert.True(vm.PerfilBolsista);
                     Assert.True(executar.IsEnabled);
 
+                    // WinRAR vem marcado com a pasta do manual; desmarcar desliga o campo da pasta.
+                    var caixaWinRar = (CheckBox)janela.FindName("CaixaWinRar");
+                    var pastaWinRar = (TextBox)janela.FindName("CaixaPastaWinRar");
+                    Assert.True(caixaWinRar.IsChecked);
+                    Assert.True(pastaWinRar.IsEnabled);
+                    caixaWinRar.IsChecked = false;
+                    Processar();
+                    Assert.False(pastaWinRar.IsEnabled);
+                    Assert.False(vm.InstalarWinRar);
+                    caixaWinRar.IsChecked = true;
+                    Processar();
+
                     // Impressora marcada sem IP bloqueia; com IP válido libera.
                     var ip = (TextBox)janela.FindName("CaixaIpImpressora");
                     Assert.False(ip.IsEnabled);
@@ -486,11 +498,12 @@ namespace WinAllApp.UI.Tests
 
                     Assert.Contains("4 Criar as contas Informatica e Bolsista", pergunta);
                     Assert.Contains("9.6 Adicionar a impressora 10.50.12.34", pergunta);
-                    Assert.Equal(11, vm.Etapas.Count);
+                    Assert.Contains("2 Instalar o WinRAR", pergunta);
+                    Assert.Equal(12, vm.Etapas.Count);
                     Assert.All(vm.Etapas, e => Assert.Equal(Core.Services.Padronizacao.StatusEtapa.Concluida, e.Status));
-                    Assert.Equal("11 de 11 etapa(s) concluída(s). Reinicie o computador para aplicar o novo nome e as políticas.",
+                    Assert.Equal("12 de 12 etapa(s) concluída(s). Reinicie o computador para aplicar o novo nome e as políticas.",
                         ((TextBlock)janela.FindName("TextoResumoFinal")).Text);
-                    Assert.Equal(11, ((ListBox)janela.FindName("ListaEtapas")).Items.Count);
+                    Assert.Equal(12, ((ListBox)janela.FindName("ListaEtapas")).Items.Count);
                     Capturar(janela, "16-padronizacao-concluida.png");
                 }
                 finally

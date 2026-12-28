@@ -56,6 +56,10 @@ namespace WinAllApp.Core.Services.Padronizacao
         public const string PastaPapeisDeParedePadrao =
             @"\\10.50.11.2\informatica\NAC - Núcleo de Atendimento ao Cliente\Computadores\Padronização\Papéis de parede";
 
+        /// <summary>Pasta do WinRAR no servidor de arquivos (tópico 2 do manual).</summary>
+        public const string PastaWinRarPadrao =
+            @"\\10.50.11.2\informatica\NAC - Núcleo de Atendimento ao Cliente\Programas\Softwares Pós-Formatação\WinRar";
+
         public string Bloco { get; set; } = "BL1";
         public string Local { get; set; } = string.Empty;
         public string Numero { get; set; } = string.Empty;
@@ -71,6 +75,12 @@ namespace WinAllApp.Core.Services.Padronizacao
         public string NomeImpressora { get; set; } = string.Empty;
 
         public bool LimparAreaDeTrabalho { get; set; } = true;
+
+        public bool InstalarWinRar { get; set; } = true;
+        public string PastaWinRar { get; set; } = PastaWinRarPadrao;
+
+        /// <summary>Para onde a pasta do WinRAR é copiada antes de instalar. Vazio = Downloads Públicos\WinAllApp\WinRAR.</summary>
+        public string PastaLocalWinRar { get; set; }
 
         public string PastaPapeisDeParede { get; set; } = PastaPapeisDeParedePadrao;
 
@@ -114,6 +124,9 @@ namespace WinAllApp.Core.Services.Padronizacao
 
             if (string.IsNullOrWhiteSpace(PastaPapeisDeParede))
                 erros.Add("Informe a pasta de rede dos papéis de parede.");
+
+            if (InstalarWinRar && string.IsNullOrWhiteSpace(PastaWinRar))
+                erros.Add("Informe a pasta de rede do WinRAR.");
 
             return erros;
         }

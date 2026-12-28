@@ -1,10 +1,11 @@
 # STATUS_AUTOMACAO_CHECKLIST
 
-> Fonte de verdade da automação do checklist institucional ("Checklist Windows 10 – Manual Completo"): tópicos 3 a 8,
-> 9.6 modificado (impressora genérica por IP) e 9.7, no Windows 10 e no Windows 11.
+> Fonte de verdade da automação do checklist institucional ("Checklist Windows 10 – Manual Completo"): tópicos 2 (WinRAR,
+> desde a 0.5.0), 3 a 8, 9.6 modificado (impressora genérica por IP) e 9.7, no Windows 10 e no Windows 11.
 > Branch: `claude/automacao-checklist`. Atualizado a cada ciclo.
 
-**Situação: concluído.** Versão 0.4.0. CI Windows verde no commit `71c8dbd`: scripts executados de verdade no runner (contas, perfis, UAC, Windows Update, impressora por IP, limpeza) e janela conferida (capturas 15 e 16 no branch `capturas-ci`).
+**Situação: concluído.** Versão 0.5.0 acrescentou a etapa opcional do WinRAR (tópico 2), pedida pelo usuário em 2026-12-28.
+Versão 0.4.0: CI Windows verde no commit `71c8dbd`: scripts executados de verdade no runner (contas, perfis, UAC, Windows Update, impressora por IP, limpeza) e janela conferida (capturas 15 e 16 no branch `capturas-ci`).
 
 ## Histórico de ciclos
 
@@ -16,6 +17,7 @@
 | 2 | Saída do PowerShell nas falhas dos testes reais; a limpeza passou a preservar só `WinAllApp*.exe`; status das etapas sem corrida entre avisos. | Diagnóstico: `[ADSI]::Exists` lança erro quando a conta não existe |
 | 3 | Existência da conta com `try/catch` em volta do `[ADSI]::Exists`; teste antigo de paralelismo da autodescoberta espera a 2ª consulta. | Contas criadas no runner; `IsMember` não reconhecia conta local (erro 1378 ao adicionar de novo) |
 | 4 | Pertinência ao grupo conferida pelo ADsPath dos membros. | **CI Windows verde** (`71c8dbd`) |
+| 5 (v0.5.0) | Etapa "Instalar o WinRAR" (tópico 2): copia a pasta do servidor para o disco local e roda o instalador com `/S`. Testes no Linux e teste real no runner com instaladores falsos compilados na hora. | Ver PR da 0.5.0 |
 
 Tentativas de correção de script/permissão: **3 de 5**.
 
@@ -23,6 +25,7 @@ Tentativas de correção de script/permissão: **3 de 5**.
 
 | Tópico do manual | Decisão |
 |---|---|
+| 2 WinRAR | Entra (0.5.0), opcional e marcado por padrão: copia a pasta inteira de `Softwares Pós-Formatação\WinRar` para `C:\Users\Public\Downloads\WinAllApp\WinRAR` (nunca executa do servidor), escolhe o instalador de 64 ou 32 bits e roda com `/S`. A `rarreg.key` da pasta é instalada junto pelo próprio instalador. |
 | 3 Ativação | Entra, só pelo caminho oficial: chave da etiqueta com o licenciamento do próprio Windows. O ativador "Re-Loader" e o desligamento do Windows Defender **não** são automatizados (ver seção 6). |
 | 4 Contas | Entra: Informatica (Administrador, com senha) e Aluno (Padrão, sem senha) ou Bolsista (Administrador, sem senha). |
 | 5 UAC | Entra: "Nunca notificar". |
@@ -84,7 +87,7 @@ Tentativas de correção de script/permissão: **3 de 5**.
   - Fixar Explorer/Word/Excel na barra de tarefas (9.7): o item inclui o Chrome, que é excluído, e o Windows 11 só aceita
     isso por arquivo de layout. Continua manual.
   - "Testar todos os programas" (9.7), etiquetas (11) e lacre da tampa (12): trabalho físico/manual.
-  - WinRAR (tópico 2) e a instalação de programas continuam na tela principal do app.
+  - A instalação dos programas dos laboratórios continua na tela principal do app (o WinRAR entrou no checklist na 0.5.0).
 - **Limites conhecidos:** o novo nome só vale depois de reiniciar (o app não reinicia sozinho). Numa máquina com política
   de senha complexa (servidor ou domínio), a senha da Informatica precisa obedecer à política; o erro aparece na etapa.
 - **Ambiente:** os testes reais rodam no runner `windows-latest` (Windows Server, detectado como Windows 11 pelo build);
